@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-01
+
+### Added
+- `uninstall.exe` now also checks for and fixes the one leftover state a hard-killed `wake_ps5.exe` run could leave behind: the Bluetooth "new device found" notification stuck suppressed (every other exit path, including Ctrl+C/console-close/logoff/shutdown, already restores it itself). Reading the setting needs no special rights; fixing it needs administrator rights this program doesn't otherwise require, so it attempts the fix either way and reports the limitation plainly (with the "Run as administrator" fix) rather than silently failing or claiming success it didn't achieve. `windows_notifications::fix_if_left_suppressed`. Verified on real hardware for all three outcomes: nothing stuck, stuck and fixed (elevated), stuck and correctly reported as unfixable (non-elevated).
+
 ## [1.6.0] - 2026-12-01
 
 ### Changed

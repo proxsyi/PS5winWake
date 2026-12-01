@@ -128,6 +128,43 @@ fn restore(state: PriorState) -> Result<(), String> {
     }
 }
 
+/// What was found when checking whether a previous `wake_ps5.exe` run
+/// left the notification permanently suppressed -- which can only
+/// happen if that run was killed hard enough that even its crash-safety
+/// handler never got to run (a hard `TerminateProcess`, power loss, or
+/// driver crash; `suppress_for_this_run`/`restore_and_uninstall` cover
+/// every other exit path already).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StuckNotificationCheck {
+    /// Nothing to do: the value is enabled, or was never touched.
+    NotStuck,
+    /// It was left off; re-enabled it successfully.
+    FixedBackToEnabled,
+    /// It was left off, but fixing it needs administrator rights this
+    /// check doesn't have. The caller should surface this clearly rather
+    /// than silently giving up.
+    StuckButCouldNotFix(String),
+}
+
+/// Checks for and fixes exactly the one leftover state described above.
+/// Reading this policy value doesn't need admin rights, but writing to
+/// `HKEY_LOCAL_MACHINE` does -- unlike everything else `uninstall.exe`
+/// touches, which is deliberately per-user and elevation-free. This
+/// still attempts the fix rather than skipping it outright, so it
+/// succeeds whenever the caller happens to already be elevated, and
+/// reports the limitation honestly otherwise instead of claiming
+/// something was fixed when it wasn't.
+pub fn fix_if_left_suppressed() -> StuckNotificationCheck {
+    match read_prior_state() {
+        Ok(PriorState::Existed(0)) => match write_value(1) {
+            Ok(()) => StuckNotificationCheck::FixedBackToEnabled,
+            Err(error) => StuckNotificationCheck::StuckButCouldNotFix(error),
+        },
+        Ok(_) => StuckNotificationCheck::NotStuck,
+        Err(error) => StuckNotificationCheck::StuckButCouldNotFix(error),
+    }
+}
+
 static GUARD_INSTALLED: AtomicBool = AtomicBool::new(false);
 static GUARD_FIRED: AtomicBool = AtomicBool::new(false);
 /// `i64::MIN` means "not applicable / nothing to restore". `-1` means

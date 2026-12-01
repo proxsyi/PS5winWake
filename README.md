@@ -70,7 +70,7 @@ Windows may show a "new Bluetooth device found" notification when the PS5 powers
 
 ## Uninstalling
 
-Double-click `uninstall.exe`. It deletes the saved PS5 setup, removes the Desktop/Start Menu shortcuts if you created them, and deletes the program's own files (including itself) from the folder it's running in. No admin rights needed — it only touches files you already own.
+Double-click `uninstall.exe`. It deletes the saved PS5 setup, removes the Desktop/Start Menu shortcuts if you created them, deletes the program's own files (including itself) from the folder it's running in, and checks for the one leftover state a hard-killed `wake_ps5.exe` run could leave behind — the Bluetooth notification stuck off. Fixing that specific leftover needs administrator rights; everything else doesn't. If it finds that stuck state without being run as admin, it tells you plainly and shows you how to fix it (right-click → Run as administrator) rather than failing silently.
 
 ## Safety
 

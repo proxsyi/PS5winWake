@@ -1,11 +1,17 @@
 //! Double-click-friendly uninstaller. Removes everything PS5winWake ever
 //! wrote: the saved target config under `%APPDATA%\PS5Wake\`, the Desktop
-//! and Start Menu "Wake PS5" shortcuts if present, and the program's own
-//! files (including itself) from whichever folder it's running in.
+//! and Start Menu "Wake PS5" shortcuts if present, the program's own
+//! files (including itself) from whichever folder it's running in, and
+//! re-enables the Bluetooth "new device" notification if an earlier,
+//! hard-killed `wake_ps5.exe` run left it suppressed.
 //!
-//! No admin elevation needed: everything it touches is per-user-writable
-//! (AppData, Desktop, Start Menu "Programs", and whatever folder the user
-//! put the program in). Doesn't touch the Bluetooth adapter at all.
+//! No admin elevation is required to run this and almost everything it
+//! touches is per-user-writable (AppData, Desktop, Start Menu
+//! "Programs", and whatever folder the user put the program in) -- the
+//! one exception is the notification fix above, which needs admin
+//! rights only if that specific leftover state is actually found; this
+//! attempts it either way and reports plainly if it couldn't fix it
+//! without elevation. Doesn't touch the Bluetooth adapter itself at all.
 
 #![windows_subsystem = "windows"]
 
@@ -14,6 +20,7 @@ fn real_main() {
     use std::path::{Path, PathBuf};
 
     use ps5wake_core::windows_gui::{message_box_info, prompt_choice};
+    use ps5wake_core::windows_notifications::{self, StuckNotificationCheck};
     use ps5wake_core::windows_shortcuts::{desktop_dir, start_menu_dir};
     use ps5wake_core::windows_wake_config::default_config_path;
 
@@ -24,6 +31,7 @@ fn real_main() {
         "This removes PS5winWake from this PC:\n\n\
          - Deletes the saved PS5 setup, if any\n\
          - Removes the Desktop and Start Menu shortcuts, if any\n\
+         - Re-enables the Bluetooth notification if a previous run left it off\n\
          - Deletes the program's files in this folder\n\n\
          This can't be undone. Continue?",
         &["Uninstall", "Cancel"],
@@ -90,6 +98,26 @@ fn real_main() {
             &mut not_found,
             &mut failed,
         );
+    }
+
+    // The one leftover state a hard-killed wake_ps5.exe run could leave
+    // behind (every other exit path, including Ctrl+C/console-close/
+    // logoff/shutdown, already restores this itself -- see
+    // windows_notifications). Reading needs no special rights; fixing it
+    // needs admin rights this program doesn't otherwise require, so this
+    // is attempted but may not succeed -- reported honestly either way.
+    match windows_notifications::fix_if_left_suppressed() {
+        StuckNotificationCheck::NotStuck => {}
+        StuckNotificationCheck::FixedBackToEnabled => {
+            removed.push("Bluetooth notification setting (was left off)".to_string());
+        }
+        StuckNotificationCheck::StuckButCouldNotFix(error) => {
+            failed.push(format!(
+                "Bluetooth notification setting is still off from an earlier \
+                 interrupted run ({error}) -- right-click uninstall.exe and choose \
+                 \"Run as administrator\" to fix it automatically"
+            ));
+        }
     }
 
     // The program's own files, wherever this copy of it is running from.
