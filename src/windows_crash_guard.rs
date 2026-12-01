@@ -122,5 +122,11 @@ unsafe extern "system" fn handler(_ctrl_type: u32) -> i32 {
             );
         }
     }
-    1 // handled; do not run default handling (which would terminate immediately)
+    // Return FALSE (do not claim exclusive handling): this lets any other
+    // registered handler in the same process -- notably
+    // windows_notifications' own restore handler -- also get a chance to
+    // run, regardless of which one Windows calls first. Our own restore
+    // write above is already synchronous and complete by this point, so
+    // there is nothing left to gain from blocking the rest of the chain.
+    0
 }

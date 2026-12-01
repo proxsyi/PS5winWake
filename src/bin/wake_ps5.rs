@@ -27,6 +27,7 @@ fn real_main() {
     use ps5wake_core::windows_bluetooth_radio::read_local_radio_address;
     use ps5wake_core::windows_bth_ioctl::BthRadioIoctlTransport;
     use ps5wake_core::windows_crash_guard;
+    use ps5wake_core::windows_notifications;
     use ps5wake_core::windows_wake_config::load_saved_target;
     use ps5wake_core::{BdAddr, HciCommandTransport, encode_mediatek_set_bd_addr};
 
@@ -130,11 +131,26 @@ fn real_main() {
         return;
     }
 
+    println!("Suppressing the Windows \"new Bluetooth device found\" notification for this run...");
+    let notification_prior = match windows_notifications::suppress_for_this_run() {
+        Ok(prior) => {
+            println!("Notification suppressed; will restore it when this run finishes.");
+            Some(prior)
+        }
+        Err(error) => {
+            println!("WARNING: couldn't suppress that notification, continuing anyway ({error}).");
+            None
+        }
+    };
+
     println!("Installing crash guard (restore target = current real address)...");
     if let Err(error) = windows_crash_guard::install(original_address) {
         fail(&format!(
             "Couldn't set up a safety net, so nothing was changed: {error}"
         ));
+        if let Some(prior) = notification_prior {
+            windows_notifications::restore_and_uninstall(prior);
+        }
         return;
     }
     println!("Crash guard installed.");
@@ -146,6 +162,9 @@ fn real_main() {
                 "Couldn't open the Bluetooth adapter, so nothing was changed: {error}"
             ));
             windows_crash_guard::uninstall();
+            if let Some(prior) = notification_prior {
+                windows_notifications::restore_and_uninstall(prior);
+            }
             return;
         }
     };
@@ -161,6 +180,9 @@ fn real_main() {
         );
         send_set_address(&mut transport, original_address, "RESTORE-AFTER-FAILED-SET");
         windows_crash_guard::uninstall();
+        if let Some(prior) = notification_prior {
+            windows_notifications::restore_and_uninstall(prior);
+        }
         fail(
             "Couldn't prepare the Bluetooth adapter, so the wake signal was not sent.\n\n\
              Your PC's Bluetooth address has been restored to normal.",
@@ -248,6 +270,10 @@ fn real_main() {
     }
 
     windows_crash_guard::uninstall();
+    if let Some(prior) = notification_prior {
+        windows_notifications::restore_and_uninstall(prior);
+        println!("Notification setting restored.");
+    }
     println!("Crash guard uninstalled. Run complete.");
 
     unsafe {

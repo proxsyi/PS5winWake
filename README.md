@@ -66,7 +66,7 @@ Double-click `wake_ps5.exe`, or use the Desktop/Start Menu shortcut if you creat
 
 No MAC address, no controller, no manual confirmation needed from this point on.
 
-**A Windows "new Bluetooth device found" notification may pop up when the PS5 powers on** (whether woken by this tool or any other way) — that's Windows' own proximal-device-discovery feature noticing the PS5's Bluetooth radio, not this program. If it bothers you, it's controlled by a single Windows policy value and nothing else: `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\PolicyManager\default\Bluetooth\AllowPromptedProximalConnections`, `value` (`REG_DWORD`). Set it to `0` to stop just that notification, `1` to restore it — no other Bluetooth or notification setting is affected.
+Windows may show a "new Bluetooth device found" notification when the PS5 powers on. `wake_ps5.exe` suppresses that one specific notification automatically for the duration of each run, then restores it to exactly whatever it was before — no permanent setting change, nothing else touched.
 
 ## Uninstalling
 
@@ -92,6 +92,7 @@ src/
   windows_gui.rs              dark-themed, centered native dialogs for the setup wizard
   windows_shortcuts.rs        Desktop/Start Menu .lnk shortcut creation
   windows_privileges.rs       enables SeLoadDriverPrivilege for the vendor IOCTL
+  windows_notifications.rs    suppresses + restores the Bluetooth "new device" notification
   wake_config.rs              saved-target file format (platform-independent)
   windows_wake_config.rs      saved-target file I/O
   bin/learn_ps5_target.rs     one-time setup tool

@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-01
+
+### Changed
+- The Windows "new Bluetooth device found" notification is now suppressed automatically by `wake_ps5.exe` for the duration of each run, and restored to exactly its prior state (including "didn't exist at all", not just a different number) when the run ends — on every exit path, and best-effort on Ctrl+C/console-close/logoff/shutdown via its own crash-safety handler, mirroring the existing Bluetooth-address restore guard. This replaces the earlier README guidance of manually flipping the registry value yourself: the program now handles it per-run, so it's no longer a permanent system change at all. New `windows_notifications` module; only the one documented value (`AllowPromptedProximalConnections`) is touched. Verified on real hardware for both the "value existed" and "value was absent" prior states.
+- `windows_crash_guard`'s Ctrl+C/shutdown handler now returns `FALSE` instead of `TRUE`, so a second independent crash-safety handler in the same process (the new notification guard) is guaranteed to also run regardless of which one Windows calls first.
+
 ## [1.5.0] - 2026-12-01
 
 ### Verified
