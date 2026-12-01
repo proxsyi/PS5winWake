@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-01
+
+### Changed
+- `wake_ps5.exe` no longer shows any dialog — it runs silently (confirmed working via a real double-click + UAC approval against real hardware). All UI lives in `learn_ps5_target.exe` only.
+- Every `learn_ps5_target.exe` dialog is now dark-themed and centered: dark title bar (`DWMWA_USE_IMMERSIVE_DARK_MODE`), a dark charcoal background, a modern font (Segoe UI), and owner-drawn buttons with a blue accent on the primary action (red accent for errors). Verified by screenshot, including a fix for ClearType color-fringing on light text over a near-black background (switched to grayscale antialiasing).
+
 ## [1.2.0] - 2026-12-01
 
 ### Fixed

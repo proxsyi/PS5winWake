@@ -27,7 +27,6 @@ fn real_main() {
     use ps5wake_core::windows_bluetooth_radio::read_local_radio_address;
     use ps5wake_core::windows_bth_ioctl::BthRadioIoctlTransport;
     use ps5wake_core::windows_crash_guard;
-    use ps5wake_core::windows_gui::{message_box_error, message_box_info};
     use ps5wake_core::windows_wake_config::load_saved_target;
     use ps5wake_core::{BdAddr, HciCommandTransport, encode_mediatek_set_bd_addr};
 
@@ -37,11 +36,8 @@ fn real_main() {
         WSAStartup, closesocket, connect, ioctlsocket, select, socket,
     };
 
-    const TITLE: &str = "Wake PS5";
-
     fn fail(message: &str) {
         println!("ERROR: {message}");
-        message_box_error(TITLE, message);
     }
 
     fn send_set_address(
@@ -243,29 +239,20 @@ fn real_main() {
         restore_ok = send_set_address(&mut transport, original_address, "RESTORE-RETRY");
     }
 
+    if !restore_ok {
+        println!(
+            "CRITICAL: restore write did not report success=00 even after a retry. \
+             This PC's Bluetooth address may still be the controller's. Turn \
+             Bluetooth off and back on, or restart this PC, before trying again."
+        );
+    }
+
     windows_crash_guard::uninstall();
     println!("Crash guard uninstalled. Run complete.");
 
     unsafe {
         WSACleanup();
     }
-
-    if !restore_ok {
-        message_box_error(
-            TITLE,
-            "The wake signal was sent, but this PC's Bluetooth address could \
-             NOT be restored to normal afterward.\n\n\
-             Turn Bluetooth off and back on (or restart this PC) before trying again.",
-        );
-        return;
-    }
-
-    message_box_info(
-        TITLE,
-        "Done. The wake signal was sent to your PS5.\n\n\
-         If it was in Rest Mode, it should be turning on now \u{2014} this can \
-         take a few seconds. This PC's Bluetooth address is back to normal.",
-    );
 }
 
 #[cfg(not(windows))]
