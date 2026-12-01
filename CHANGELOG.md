@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-01
+
+### Added
+- First GitHub Release: prebuilt `learn_ps5_target.exe` and `wake_ps5.exe`, no Rust toolchain required to use the program.
+
+### Changed
+- README's manual-entry example replaced with an explicit placeholder (`YOUR_PS5_MAC_ADDRESS_HERE`) instead of a real-looking address, so it reads as "put your own address here," not a copy-pasteable value.
+- README documents both ways to get the program: downloading the release or building from source.
+
 ## [0.3.0] - 2026-12-01
 
 ### Changed

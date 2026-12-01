@@ -25,7 +25,11 @@ Proven on real hardware: successfully woke a PS5 from Rest Mode. Full-shutdown w
 
 ## Usage
 
-### 1. Build
+### 1. Get the program
+
+**Option A — download a release.** Grab the latest `.exe` files from the [Releases page](https://github.com/proxsyi/PS5winWake/releases) — no Rust toolchain needed.
+
+**Option B — build from source.**
 
 ```sh
 cargo build --release
@@ -44,8 +48,10 @@ Plug the controller into the PC via USB (after it's been wirelessly paired to th
 Or supply the PS5's MAC (WiFi) address by hand instead — the controller's own address is then found automatically from Windows' existing Bluetooth pairing list (so make sure you've connected your controller to your Windows PC via Bluetooth at least once), no USB needed:
 
 ```powershell
-.\learn_ps5_target.exe AA:BB:CC:DD:EE:FF
+.\learn_ps5_target.exe YOUR_PS5_MAC_ADDRESS_HERE
 ```
+
+Replace `YOUR_PS5_MAC_ADDRESS_HERE` with your own PS5's address, in the form `XX:XX:XX:XX:XX:XX` — see below for where to find it.
 
 **Where to find your PS5's MAC address:** on the PS5, go to **Settings → System → System Information**, and use the **Wi-Fi MAC**. One caveat: this isn't always the exact Bluetooth address — on the console this was tested against, the real Bluetooth address was the Wi-Fi MAC with the last byte +1 (common on combo Wi-Fi/Bluetooth chips, but not guaranteed on every PS5). If the wake doesn't work with the Wi-Fi MAC as-is, try +1 on the last byte, or just use the USB method above instead — it reads the exact address directly from the controller, no guessing.
 
