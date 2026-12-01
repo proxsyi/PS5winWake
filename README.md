@@ -35,7 +35,7 @@ Proven on real hardware: successfully woke a PS5 from Rest Mode. Full-shutdown w
 cargo build --release
 ```
 
-This produces two executables in `target/release/`: `learn_ps5_target.exe` and `wake_ps5.exe`.
+This produces three executables in `target/release/`: `learn_ps5_target.exe`, `wake_ps5.exe`, and `uninstall.exe`.
 
 ### 2. Learn your PS5's address (one time only)
 
@@ -57,6 +57,10 @@ Either way, both addresses are saved to `%APPDATA%\PS5Wake\target.cfg`. You only
 Double-click `wake_ps5.exe`, or use the Desktop/Start Menu shortcut if you created one. Windows will ask you to approve running it as administrator — click yes. (It needs this to talk to the Bluetooth radio directly; it doesn't install anything or make any permanent change.)
 
 No MAC address, no controller, no manual confirmation needed from this point on.
+
+## Uninstalling
+
+Double-click `uninstall.exe`. It deletes the saved PS5 setup, removes the Desktop/Start Menu shortcuts if you created them, and deletes the program's own files (including itself) from the folder it's running in. No admin rights needed — it only touches files you already own.
 
 ## Safety
 
@@ -80,6 +84,7 @@ src/
   windows_wake_config.rs      saved-target file I/O
   bin/learn_ps5_target.rs     one-time setup tool
   bin/wake_ps5.rs             the wake tool
+  bin/uninstall.rs            removes everything the program wrote
 tests/                        protocol and integration tests
 docs/RESEARCH.md              full technical investigation and sourcing
 ```

@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-01
+
+### Added
+- `uninstall.exe`: a new double-click tool that removes everything PS5winWake ever wrote — the saved PS5 config under `%APPDATA%\PS5Wake\`, the Desktop/Start Menu shortcuts if created, and the program's own files (including itself) from whichever folder it's running in. No admin rights needed. Verified on real hardware: confirms every file and folder is actually gone afterward, not just that the delete calls were attempted.
+
+### Fixed
+- Self-deleting the running `.exe`: an initial `timeout /t N`-based delay silently failed with no delay at all when launched from a GUI-subsystem process (no console), causing the delete to race the parent's own file lock. Switched to a `ping`-based delay (no console requirement) inside a small temporary `.bat` helper file, rather than passing a complex quoted command string through `cmd /C` (cmd.exe's quoting rules for text following `/C` are easy to get subtly wrong with multiple embedded quoted paths).
+
 ## [1.3.0] - 2026-12-01
 
 ### Changed
