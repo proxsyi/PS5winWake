@@ -94,3 +94,11 @@ docs/RESEARCH.md              full technical investigation and sourcing
 ```sh
 cargo test
 ```
+
+## Packaging a release
+
+```sh
+scripts/package-release.sh
+```
+
+Builds `learn_ps5_target.exe`, `wake_ps5.exe`, and `uninstall.exe` from a clean `target/`, and zips them with this README. The shipped-binary list lives explicitly at the top of that script — update it there when adding a new user-facing tool under `src/bin/`.
