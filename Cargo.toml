@@ -1,0 +1,23 @@
+[package]
+name = "ps5wake-core"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "ps5wake_core"
+path = "src/lib.rs"
+
+[dependencies]
+
+[target.'cfg(windows)'.dependencies]
+hidapi = { version = "2.6.7", default-features = false, features = ["windows-native"] }
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Devices_Bluetooth",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Console",
+    "Win32_Networking_WinSock",
+] }
