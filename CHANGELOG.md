@@ -3,6 +3,11 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-01
+
+### Fixed
+- README: clarified that the controller must be *most recently* wirelessly connected to the PS5 before the USB-read setup step. The DualSense remembers only one Bluetooth host at a time, so a more recent connection to another device (e.g. the PC) silently overwrites what `learn_ps5_target` reads — confirmed by direct observation, not assumption.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added
