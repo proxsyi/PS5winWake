@@ -2,6 +2,9 @@
 name = "ps5wake-core"
 version = "1.7.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/proxsyi/PS5winWake"
+description = "Wake a PS5 over Bluetooth from a Windows PC"
 
 [lib]
 name = "ps5wake_core"

@@ -119,3 +119,7 @@ Builds `learn_ps5_target.exe`, `wake_ps5.exe`, and `uninstall.exe` from a clean 
 ## Contributing chipset support
 
 This project only has MediaTek hardware to test against, so that's the only chipset family implemented so far. If you own a Bluetooth adapter from a different vendor (Intel, Realtek, Broadcom, CSR, Qualcomm, etc.) and are willing to find and verify its vendor command, [`docs/ADDING_CHIPSET_SUPPORT.md`](docs/ADDING_CHIPSET_SUPPORT.md) walks through exactly where that plugs into the code, how to test it safely in the right order, and what to include in your PR. Add your chipset to the [Supported chipsets](#supported-chipsets) table above once it's verified.
+
+## License
+
+[MIT](LICENSE)
