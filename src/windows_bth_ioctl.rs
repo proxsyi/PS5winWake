@@ -124,7 +124,7 @@ impl HciCommandTransport for BthRadioIoctlTransport {
     fn execute_command(&mut self, command: &[u8]) -> Result<Vec<u8>, Self::Error> {
         let input = build_mediatek_set_bd_addr_vendor_command(command);
         // 255 bytes covers the largest possible HCI event payload. Empirically
-        // (self-write test against TESTPC), the output buffer holds the raw HCI
+        // (self-write test against the test machine), the output buffer holds the raw HCI
         // event directly (e.g. 6 bytes for a Command Complete), not a
         // BTH_VENDOR_EVENT_INFO wrapper: that wrapper is documented for the
         // pattern-matched async vendor-event case, which this caller does not

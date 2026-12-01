@@ -9,10 +9,10 @@
 //! Win32-metadata-generated `Ioctl` module (only `FILE_DEVICE_BLUETOOTH`
 //! is). The computed value is independently verified by a test against the
 //! IOCTL value `0x00410050` found during this project's prior static
-//! analysis of TESTPC's installed `MTKBTSVC.exe` vendor-wakeup helper: that
+//! analysis of the test machine's installed `MTKBTSVC.exe` vendor-wakeup helper: that
 //! helper issues this exact IOCTL to deliver its own vendor opcode, which
 //! means the same IOCTL is demonstrably used, in production, against
-//! TESTPC's exact installed adapter and driver stack.
+//! the test machine's exact installed adapter and driver stack.
 
 /// `FILE_DEVICE_BLUETOOTH` from `winioctl.h` (also present in `windows-sys`).
 const FILE_DEVICE_BLUETOOTH: u32 = 0x41;
@@ -100,7 +100,7 @@ impl BthVendorSpecificCommand {
 }
 
 /// MediaTek's Bluetooth manufacturer ID, as used by the upstream Linux
-/// `btmtk` driver and by TESTPC's installed `MTKBTSVC.exe` helper.
+/// `btmtk` driver and by the test machine's installed `MTKBTSVC.exe` helper.
 pub const MEDIATEK_MANUFACTURER_ID: u32 = 0x0046;
 
 /// Builds the `IOCTL_BTH_HCI_VENDOR_COMMAND` input buffer that carries
@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn ioctl_constant_matches_statically_observed_mtkbtsvc_value() {
-        // 0x00410050 was found in TESTPC's installed MTKBTSVC.exe during
+        // 0x00410050 was found in the test machine's installed MTKBTSVC.exe during
         // prior static analysis of its vendor-wakeup helper; this is an
         // independent, documented-formula derivation of the same value.
         assert_eq!(IOCTL_BTH_HCI_VENDOR_COMMAND, 0x0041_0050);
