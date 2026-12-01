@@ -20,7 +20,7 @@ Proven on real hardware: successfully woke a PS5 from Rest Mode. Full-shutdown w
 ## Requirements
 
 - Windows 10/11 with a Bluetooth adapter (verified against a MediaTek MT7961 adapter so far — your personal results may vary, feel free to make a pull request)
-- A DualSense or DualSense Edge controller that has been wirelessly paired to the target PS5 at least once
+- A DualSense or DualSense Edge controller that can be wirelessly connected to the target PS5 (needed for the one-time USB setup step — see Usage below)
 - [Rust](https://rustup.rs) toolchain, if building from source
 
 ## Usage
@@ -39,7 +39,7 @@ This produces two executables in `target/release/`: `learn_ps5_target.exe` and `
 
 ### 2. Learn your PS5's address (one time only)
 
-Plug the controller into the PC via USB (after it's been wirelessly paired to the PS5 at least once), then run:
+Reconnect the controller to the PS5 wirelessly first (press the PS button on the controller while the PS5 is on), so the PS5 is its *most recent* Bluetooth connection — the controller only remembers one host at a time, so if it's connected to something else (like this PC) more recently, that overwrites what it remembers and the read below will give you the wrong address. Then plug the controller into the PC via USB and run:
 
 ```powershell
 .\learn_ps5_target.exe
