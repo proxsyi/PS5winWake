@@ -1,6 +1,6 @@
 # PS5winWake
 
-**Wake a PS5 over Bluetooth from a Windows PC — no controller in hand, no retyping a MAC address.**
+**Wake a PS5 over Bluetooth from a Windows PC**
 
 ## How it works
 
@@ -19,7 +19,7 @@ Proven on real hardware: successfully woke a PS5 from Rest Mode. Full-shutdown w
 
 ## Requirements
 
-- Windows 10/11 with a Bluetooth adapter (verified against a MediaTek MT7961 adapter so far)
+- Windows 10/11 with a Bluetooth adapter (verified against a MediaTek MT7961 adapter so far — your personal results may vary, feel free to make a pull request)
 - A DualSense or DualSense Edge controller that has been wirelessly paired to the target PS5 at least once
 - [Rust](https://rustup.rs) toolchain, if building from source
 
@@ -41,11 +41,13 @@ Plug the controller into the PC via USB (after it's been wirelessly paired to th
 .\learn_ps5_target.exe
 ```
 
-Or supply the PS5's Bluetooth address by hand instead — the controller's own address is then found automatically from Windows' existing Bluetooth pairing list, no USB needed:
+Or supply the PS5's MAC (WiFi) address by hand instead — the controller's own address is then found automatically from Windows' existing Bluetooth pairing list (so make sure you've connected your controller to your Windows PC via Bluetooth at least once), no USB needed:
 
 ```powershell
 .\learn_ps5_target.exe AA:BB:CC:DD:EE:FF
 ```
+
+**Where to find your PS5's MAC address:** on the PS5, go to **Settings → System → System Information**, and use the **Wi-Fi MAC**. One caveat: this isn't always the exact Bluetooth address — on the console this was tested against, the real Bluetooth address was the Wi-Fi MAC with the last byte +1 (common on combo Wi-Fi/Bluetooth chips, but not guaranteed on every PS5). If the wake doesn't work with the Wi-Fi MAC as-is, try +1 on the last byte, or just use the USB method above instead — it reads the exact address directly from the controller, no guessing.
 
 Either way, both addresses are saved to `%APPDATA%\PS5Wake\target.cfg`. You only need to repeat this if you want to target a different PS5.
 
