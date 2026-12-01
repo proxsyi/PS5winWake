@@ -225,7 +225,7 @@ fn real_main() {
 
 #[cfg(not(windows))]
 fn real_main() {
-    eprintln!("wake_attempt only runs on Windows; this is a cross-compile check only.");
+    eprintln!("wake_ps5 only runs on Windows; this is a cross-compile check only.");
 }
 
 fn main() {
