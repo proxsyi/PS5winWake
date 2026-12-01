@@ -105,5 +105,5 @@ Include:
   both.
 - An update to this README's chipset support list with your new row.
 
-Conventional commits, no AI-tool mentions in commit messages — see this
+Conventional commits, no AI-tool mentions in commit messages (It's okay to use ai just not advertise them in commit messages) — see this
 repo's existing commit history for the expected style.
