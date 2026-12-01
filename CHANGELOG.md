@@ -3,6 +3,14 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-01
+
+### Added
+- `learn_ps5_target.exe` is now a double-click setup wizard (no console window): it asks manual vs. automatic, gives short on-screen instructions for whichever you pick, reports success or failure clearly, and offers Desktop/Start Menu shortcuts for `wake_ps5.exe` with a checkbox per option.
+- `windows_gui`: small hand-built native dialogs (message boxes, a text-entry prompt, a checkbox prompt) using only `windows-sys`, no new GUI dependency.
+- `windows_shortcuts`: Desktop/Start Menu `.lnk` creation via `WScript.Shell` (deliberate exception to "pure Rust" — `IShellLinkW`/`IPersistFile` aren't in the `windows-sys` bindings this crate uses, and hand-rolling the `.lnk` binary format is a correctness risk not worth taking for this).
+- `BdAddr::parse_human_notation` validation error now surfaces directly in the manual-entry dialog instead of only in test fixtures.
+
 ## [1.0.0] - 2026-12-01
 
 First release.

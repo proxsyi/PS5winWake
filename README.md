@@ -39,29 +39,22 @@ This produces two executables in `target/release/`: `learn_ps5_target.exe` and `
 
 ### 2. Learn your PS5's address (one time only)
 
-Reconnect the controller to the PS5 wirelessly first (press the PS button on the controller while the PS5 is on), so the PS5 is its *most recent* Bluetooth connection — the controller only remembers one host at a time, so if it's connected to something else (like this PC) more recently, that overwrites what it remembers and the read below will give you the wrong address. Then plug the controller into the PC via USB and run:
+Double-click `learn_ps5_target.exe`. It walks you through everything with on-screen prompts:
 
-```powershell
-.\learn_ps5_target.exe
-```
+1. Asks whether you want to type in the PS5's address manually or read it automatically from the controller over USB.
+2. Gives you short step-by-step instructions for whichever you picked (what to check on the PS5/controller before continuing).
+3. Runs it, and tells you clearly if something went wrong or if it worked.
+4. Offers to create a Desktop and/or Start Menu shortcut for `wake_ps5.exe`, with a checkbox for each.
 
-Or supply the PS5's MAC (WiFi) address by hand instead — the controller's own address is then found automatically from Windows' existing Bluetooth pairing list (so make sure you've connected your controller to your Windows PC via Bluetooth at least once), no USB needed:
+If you pick manual entry, you'll be prompted for the PS5's MAC (WiFi) address — see below for where to find it. If you pick automatic, reconnect the controller to the PS5 wirelessly first (press the PS button on the controller while the PS5 is on), so the PS5 is its *most recent* Bluetooth connection — the controller only remembers one host at a time, so if it's connected to something else (like this PC) more recently, that overwrites what it remembers and the read will give you the wrong address. Then plug the controller into the PC via USB.
 
-```powershell
-.\learn_ps5_target.exe YOUR_PS5_MAC_ADDRESS_HERE
-```
-
-Replace `YOUR_PS5_MAC_ADDRESS_HERE` with your own PS5's address, in the form `XX:XX:XX:XX:XX:XX` — see below for where to find it.
-
-**Where to find your PS5's MAC address:** on the PS5, go to **Settings → System → System Information**, and use the **Wi-Fi MAC**. One caveat: this isn't always the exact Bluetooth address — on the console this was tested against, the real Bluetooth address was the Wi-Fi MAC with the last byte +1 (common on combo Wi-Fi/Bluetooth chips, but not guaranteed on every PS5). If the wake doesn't work with the Wi-Fi MAC as-is, try +1 on the last byte, or just use the USB method above instead — it reads the exact address directly from the controller, no guessing.
+**Where to find your PS5's MAC address:** on the PS5, go to **Settings → System → System Information**, and use the **Wi-Fi MAC**. One caveat: this isn't always the exact Bluetooth address — on the console this was tested against, the real Bluetooth address was the Wi-Fi MAC with the last byte +1 (common on combo Wi-Fi/Bluetooth chips, but not guaranteed on every PS5). If the wake doesn't work with the Wi-Fi MAC as-is, try +1 on the last byte, or just use the automatic USB method instead — it reads the exact address directly from the controller, no guessing.
 
 Either way, both addresses are saved to `%APPDATA%\PS5Wake\target.cfg`. You only need to repeat this if you want to target a different PS5.
 
 ### 3. Wake it
 
-```powershell
-.\wake_ps5.exe
-```
+Double-click `wake_ps5.exe`, or use the Desktop/Start Menu shortcut if you created one.
 
 No MAC address, no controller, no manual confirmation needed from this point on.
 
@@ -81,6 +74,8 @@ src/
   windows_bluetooth_radio.rs  BluetoothGetRadioInfo / paired-device lookup
   windows_hid.rs              DualSense USB HID pairing-report reader
   windows_crash_guard.rs      Ctrl+C / shutdown restore handler
+  windows_gui.rs              native dialogs for the setup wizard
+  windows_shortcuts.rs        Desktop/Start Menu .lnk shortcut creation
   wake_config.rs              saved-target file format (platform-independent)
   windows_wake_config.rs      saved-target file I/O
   bin/learn_ps5_target.rs     one-time setup tool

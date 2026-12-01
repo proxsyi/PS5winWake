@@ -29,6 +29,12 @@ pub mod windows_bluetooth_radio;
 #[cfg(windows)]
 pub mod windows_wake_config;
 
+#[cfg(windows)]
+pub mod windows_gui;
+
+#[cfg(windows)]
+pub mod windows_shortcuts;
+
 pub mod wake_config;
 
 /// A Bluetooth device address in the exact octet order used by an HCI command.
