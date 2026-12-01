@@ -71,6 +71,7 @@ Double-click `uninstall.exe`. It deletes the saved PS5 setup, removes the Deskto
 ## Project layout
 
 ```
+build.rs                      embeds wake_ps5.exe's requireAdministrator manifest
 src/
   lib.rs                      library entry point
   bth_vendor_ioctl.rs         MediaTek vendor command encoding (platform-independent)
@@ -78,8 +79,9 @@ src/
   windows_bluetooth_radio.rs  BluetoothGetRadioInfo / paired-device lookup
   windows_hid.rs              DualSense USB HID pairing-report reader
   windows_crash_guard.rs      Ctrl+C / shutdown restore handler
-  windows_gui.rs              native dialogs for the setup wizard
+  windows_gui.rs              dark-themed, centered native dialogs for the setup wizard
   windows_shortcuts.rs        Desktop/Start Menu .lnk shortcut creation
+  windows_privileges.rs       enables SeLoadDriverPrivilege for the vendor IOCTL
   wake_config.rs              saved-target file format (platform-independent)
   windows_wake_config.rs      saved-target file I/O
   bin/learn_ps5_target.rs     one-time setup tool
