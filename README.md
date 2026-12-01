@@ -15,13 +15,21 @@ Every step reports the real hardware response instead of assuming success.
 
 ## Status
 
-Proven on real hardware: successfully woke a PS5 from Rest Mode. Full-shutdown wake, repeat-run reliability, and support for chipsets beyond MediaTek are still in progress. The full technical investigation and sourcing that led here is in [`docs/RESEARCH.md`](docs/RESEARCH.md).
+Proven on real hardware: successfully woke a PS5 from both Rest Mode and a full shutdown. Repeat-run reliability testing and support for chipsets beyond MediaTek are still in progress — see [Contributing chipset support](#contributing-chipset-support) if you'd like to add your own. The full technical investigation and sourcing that led here is in [`docs/RESEARCH.md`](docs/RESEARCH.md).
 
 ## Requirements
 
-- Windows 10/11 with a Bluetooth adapter (verified against a MediaTek MT7961 adapter so far — your personal results may vary, feel free to make a pull request)
+- Windows 10/11 with a Bluetooth adapter (see [Supported chipsets](#supported-chipsets) below)
 - A DualSense or DualSense Edge controller that can be wirelessly connected to the target PS5 (needed for the one-time USB setup step — see Usage below)
 - [Rust](https://rustup.rs) toolchain, if building from source
+
+## Supported chipsets
+
+| Chipset family | Manufacturer ID | Verified on | Status |
+|---|---|---|---|
+| MediaTek | `0x0046` | MT7961 | ✅ Confirmed — Rest Mode and full shutdown wake both verified on real hardware |
+
+Every other chipset (Intel, Realtek, Broadcom, CSR, Qualcomm, and others) isn't implemented yet — we only have MediaTek hardware to test against. See [Contributing chipset support](#contributing-chipset-support) below if you have a different adapter and want to add it.
 
 ## Usage
 
@@ -57,6 +65,8 @@ Either way, both addresses are saved to `%APPDATA%\PS5Wake\target.cfg`. You only
 Double-click `wake_ps5.exe`, or use the Desktop/Start Menu shortcut if you created one. Windows will ask you to approve running it as administrator — click yes. (It needs this to talk to the Bluetooth radio directly; it doesn't install anything or make any permanent change.)
 
 No MAC address, no controller, no manual confirmation needed from this point on.
+
+**A Windows "new Bluetooth device found" notification may pop up when the PS5 powers on** (whether woken by this tool or any other way) — that's Windows' own proximal-device-discovery feature noticing the PS5's Bluetooth radio, not this program. If it bothers you, it's controlled by a single Windows policy value and nothing else: `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\PolicyManager\default\Bluetooth\AllowPromptedProximalConnections`, `value` (`REG_DWORD`). Set it to `0` to stop just that notification, `1` to restore it — no other Bluetooth or notification setting is affected.
 
 ## Uninstalling
 
@@ -104,3 +114,7 @@ scripts/package-release.sh
 ```
 
 Builds `learn_ps5_target.exe`, `wake_ps5.exe`, and `uninstall.exe` from a clean `target/`, and zips them with this README. The shipped-binary list lives explicitly at the top of that script — update it there when adding a new user-facing tool under `src/bin/`.
+
+## Contributing chipset support
+
+This project only has MediaTek hardware to test against, so that's the only chipset family implemented so far. If you own a Bluetooth adapter from a different vendor (Intel, Realtek, Broadcom, CSR, Qualcomm, etc.) and are willing to find and verify its vendor command, [`docs/ADDING_CHIPSET_SUPPORT.md`](docs/ADDING_CHIPSET_SUPPORT.md) walks through exactly where that plugs into the code, how to test it safely in the right order, and what to include in your PR. Add your chipset to the [Supported chipsets](#supported-chipsets) table above once it's verified.

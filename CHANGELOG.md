@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-01
+
+### Verified
+- Full-shutdown wake confirmed working on real hardware, in addition to the previously-confirmed Rest Mode wake. Both power states are now proven.
+
+### Added
+- `docs/ADDING_CHIPSET_SUPPORT.md`: a guide for adding support for a Bluetooth chipset beyond the currently-supported MediaTek, covering where a new vendor command plugs into the code (`bth_vendor_ioctl.rs`, `HciBluetoothAddressControl::set_local_address`), the required test order (idempotent command → change-and-restore with live read-back → real wake → crash-safety), and PR requirements. Chosen over trying to implement every chipset ourselves, since we only have MediaTek hardware to verify against.
+- README "Supported chipsets" compatibility table and a "Contributing chipset support" section linking the new guide.
+- README note on the Windows "new Bluetooth device found" notification some users may see when the PS5 powers on, and the single, narrowly-scoped registry value (`AllowPromptedProximalConnections`) that controls just that notification.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added
