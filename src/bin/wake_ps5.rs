@@ -27,6 +27,7 @@ fn real_main() {
     use ps5wake_core::windows_bluetooth_radio::read_local_radio_address;
     use ps5wake_core::windows_bth_ioctl::BthRadioIoctlTransport;
     use ps5wake_core::windows_crash_guard;
+    use ps5wake_core::windows_gui::{message_box_error, message_box_info};
     use ps5wake_core::windows_wake_config::load_saved_target;
     use ps5wake_core::{BdAddr, HciCommandTransport, encode_mediatek_set_bd_addr};
 
@@ -35,6 +36,13 @@ fn real_main() {
         FD_SET, FIONBIO, SOCK_STREAM, SOCKET, SOCKET_ERROR, TIMEVAL, WSACleanup, WSADATA,
         WSAStartup, closesocket, connect, ioctlsocket, select, socket,
     };
+
+    const TITLE: &str = "Wake PS5";
+
+    fn fail(message: &str) {
+        println!("ERROR: {message}");
+        message_box_error(TITLE, message);
+    }
 
     fn send_set_address(
         transport: &mut BthRadioIoctlTransport,
@@ -63,14 +71,14 @@ fn real_main() {
     let target = match load_saved_target() {
         Ok(Some(target)) => target,
         Ok(None) => {
-            println!(
-                "ERROR: no saved target found. Run learn_ps5_target.exe once first (with the \
-                 controller connected via USB, or with a manually supplied PS5 address)."
+            fail(
+                "No PS5 has been set up yet.\n\n\
+                 Run the setup wizard (learn_ps5_target.exe) first.",
             );
             return;
         }
         Err(error) => {
-            println!("ERROR loading saved target: {error}");
+            fail(&format!("Couldn't load the saved PS5: {error}"));
             return;
         }
     };
@@ -86,7 +94,9 @@ fn real_main() {
             address
         }
         Err(error) => {
-            println!("ERROR reading local radio address: {error}. Aborting before any mutation.");
+            fail(&format!(
+                "Couldn't read this PC's Bluetooth address, so nothing was changed: {error}"
+            ));
             return;
         }
     };
@@ -95,22 +105,40 @@ fn real_main() {
     let device_path = match BthRadioIoctlTransport::resolve_device_path() {
         Ok(path) => path,
         Err(error) => {
-            println!("ERROR resolving device path: {error}");
+            fail(&format!(
+                "Couldn't find a compatible Bluetooth adapter, so nothing was changed: {error}"
+            ));
             return;
         }
     };
     println!("Device path: {device_path}");
 
+    println!("Enabling SeLoadDriverPrivilege (required for the vendor IOCTL)...");
+    if let Err(error) = ps5wake_core::windows_privileges::enable_privilege("SeLoadDriverPrivilege")
+    {
+        fail(&format!(
+            "Couldn't get the permission this needs, so nothing was changed: {error}\n\n\
+             Right-click wake_ps5.exe and choose \"Run as administrator\", or \
+             check that it's allowed to request admin rights."
+        ));
+        return;
+    }
+    println!("Privilege enabled.");
+
     let mut wsadata: WSADATA = unsafe { std::mem::zeroed() };
     let wsa_startup_result = unsafe { WSAStartup(0x0202, &mut wsadata) };
     if wsa_startup_result != 0 {
-        println!("ERROR WSAStartup failed: {wsa_startup_result}. Aborting before any mutation.");
+        fail(&format!(
+            "Couldn't start networking, so nothing was changed (code {wsa_startup_result})."
+        ));
         return;
     }
 
     println!("Installing crash guard (restore target = current real address)...");
     if let Err(error) = windows_crash_guard::install(original_address) {
-        println!("ERROR installing crash guard: {error}. Aborting before any mutation.");
+        fail(&format!(
+            "Couldn't set up a safety net, so nothing was changed: {error}"
+        ));
         return;
     }
     println!("Crash guard installed.");
@@ -118,7 +146,9 @@ fn real_main() {
     let mut transport = match BthRadioIoctlTransport::open() {
         Ok(transport) => transport,
         Err(error) => {
-            println!("ERROR opening device: {error}. Aborting before any mutation.");
+            fail(&format!(
+                "Couldn't open the Bluetooth adapter, so nothing was changed: {error}"
+            ));
             windows_crash_guard::uninstall();
             return;
         }
@@ -135,6 +165,10 @@ fn real_main() {
         );
         send_set_address(&mut transport, original_address, "RESTORE-AFTER-FAILED-SET");
         windows_crash_guard::uninstall();
+        fail(
+            "Couldn't prepare the Bluetooth adapter, so the wake signal was not sent.\n\n\
+             Your PC's Bluetooth address has been restored to normal.",
+        );
         return;
     }
 
@@ -201,18 +235,12 @@ fn real_main() {
     println!("Connect attempt outcome: {connect_outcome}");
 
     println!("Restoring original address ({original_address}) now...");
-    let restore_ok = send_set_address(&mut transport, original_address, "RESTORE");
+    let mut restore_ok = send_set_address(&mut transport, original_address, "RESTORE");
     if !restore_ok {
         println!(
             "CRITICAL: restore write did not report success=00. Retrying once before giving up."
         );
-        let retry_ok = send_set_address(&mut transport, original_address, "RESTORE-RETRY");
-        if !retry_ok {
-            println!(
-                "CRITICAL: restore retry also failed. The adapter may still report the \
-                 controller's address. Do not run wake attempts again until this is fixed."
-            );
-        }
+        restore_ok = send_set_address(&mut transport, original_address, "RESTORE-RETRY");
     }
 
     windows_crash_guard::uninstall();
@@ -221,6 +249,23 @@ fn real_main() {
     unsafe {
         WSACleanup();
     }
+
+    if !restore_ok {
+        message_box_error(
+            TITLE,
+            "The wake signal was sent, but this PC's Bluetooth address could \
+             NOT be restored to normal afterward.\n\n\
+             Turn Bluetooth off and back on (or restart this PC) before trying again.",
+        );
+        return;
+    }
+
+    message_box_info(
+        TITLE,
+        "Done. The wake signal was sent to your PS5.\n\n\
+         If it was in Rest Mode, it should be turning on now \u{2014} this can \
+         take a few seconds. This PC's Bluetooth address is back to normal.",
+    );
 }
 
 #[cfg(not(windows))]

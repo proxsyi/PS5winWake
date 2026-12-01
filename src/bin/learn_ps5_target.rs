@@ -11,32 +11,28 @@
 #[cfg(windows)]
 fn real_main() {
     use ps5wake_core::wake_config::SavedTarget;
-    use ps5wake_core::windows_gui::{message_box_error, message_box_info, message_box_yes_no};
+    use ps5wake_core::windows_gui::{message_box_error, message_box_info, prompt_choice};
     use ps5wake_core::windows_wake_config::save_target;
 
     const TITLE: &str = "PS5winWake Setup";
 
-    message_box_info(
+    let Some(choice) = prompt_choice(
         TITLE,
-        "This learns your PS5's Bluetooth address once, so wake_ps5.exe \
-         can wake it later without needing a controller or a typed-in \
-         address every time.",
-    );
+        "This saves your PS5's Bluetooth address once, so Wake PS5\n\
+         can wake it later with no controller and no typing.\n\n\
+         How do you want to give us the address?",
+        &["Automatic (USB)", "Manual entry"],
+    ) else {
+        return;
+    };
 
-    let manual = message_box_yes_no(
-        TITLE,
-        "Do you want to type in your PS5's MAC address yourself?\n\n\
-         Yes = type it in manually\n\
-         No = read it automatically from your controller over USB",
-    );
-
-    let target = if manual {
-        match run_manual_setup(TITLE) {
+    let target = if choice == 0 {
+        match run_usb_setup(TITLE) {
             Some(target) => target,
             None => return,
         }
     } else {
-        match run_usb_setup(TITLE) {
+        match run_manual_setup(TITLE) {
             Some(target) => target,
             None => return,
         }
@@ -69,20 +65,22 @@ fn real_main() {
     fn run_manual_setup(title: &str) -> Option<SavedTarget> {
         use ps5wake_core::BdAddr;
         use ps5wake_core::windows_bluetooth_radio::find_paired_device_address_by_name;
-        use ps5wake_core::windows_gui::{message_box_error, message_box_info, prompt_text};
+        use ps5wake_core::windows_gui::{message_box_error, prompt_continue, prompt_text};
 
-        message_box_info(
+        prompt_continue(
             "Before you continue",
-            "1. On your PS5, go to Settings > System > System Information.\n\
-             2. Note the Wi-Fi MAC address shown there.\n\n\
-             Click OK, then type it in on the next screen.",
+            "On your PS5, go to:\n\
+             Settings > System > System Information\n\n\
+             and note the Wi-Fi MAC address shown there.\n\
+             You'll type it in on the next screen.",
+            "Continue",
         );
         let address_text = prompt_text(
             "Enter your PS5's MAC address",
             "PS5 MAC address (format XX:XX:XX:XX:XX:XX):",
         )?;
         if address_text.trim().is_empty() {
-            message_box_info("Cancelled", "Setup was cancelled. No changes were made.");
+            message_box_error("Cancelled", "Setup was cancelled. No changes were made.");
             return None;
         }
         let ps5_address = match BdAddr::parse_human_notation(address_text.trim()) {
@@ -123,18 +121,17 @@ fn real_main() {
     }
 
     fn run_usb_setup(title: &str) -> Option<SavedTarget> {
-        use ps5wake_core::windows_gui::{message_box_error, message_box_info};
+        use ps5wake_core::windows_gui::{message_box_error, prompt_continue};
         use ps5wake_core::{enumerate_dualsense_usb_devices, read_dualsense_pairing_addresses};
 
-        message_box_info(
+        prompt_continue(
             "Before you continue",
             "1. Turn on your PS5.\n\
-             2. Reconnect your controller to the PS5 wirelessly (press the PS button).\n\
-             \u{2003}This must be the controller's MOST RECENT Bluetooth connection \u{2014}\n\
-             \u{2003}it only remembers one, so connecting to anything else since will\n\
-             \u{2003}give the wrong address.\n\
-             3. Now plug the controller into this PC with a USB cable.\n\n\
-             Click OK once it's plugged in.",
+             2. On the controller, press the PS button to reconnect\n\
+             \u{0020}\u{0020}\u{0020}it to the PS5 wirelessly. This must be the controller's\n\
+             \u{0020}\u{0020}\u{0020}most recent Bluetooth connection.\n\
+             3. Plug the controller into this PC with a USB cable.",
+            "Continue",
         );
         let devices = match enumerate_dualsense_usb_devices() {
             Ok(devices) => devices,

@@ -35,6 +35,9 @@ pub mod windows_gui;
 #[cfg(windows)]
 pub mod windows_shortcuts;
 
+#[cfg(windows)]
+pub mod windows_privileges;
+
 pub mod wake_config;
 
 /// A Bluetooth device address in the exact octet order used by an HCI command.

@@ -54,7 +54,7 @@ Either way, both addresses are saved to `%APPDATA%\PS5Wake\target.cfg`. You only
 
 ### 3. Wake it
 
-Double-click `wake_ps5.exe`, or use the Desktop/Start Menu shortcut if you created one.
+Double-click `wake_ps5.exe`, or use the Desktop/Start Menu shortcut if you created one. Windows will ask you to approve running it as administrator — click yes. (It needs this to talk to the Bluetooth radio directly; it doesn't install anything or make any permanent change.)
 
 No MAC address, no controller, no manual confirmation needed from this point on.
 

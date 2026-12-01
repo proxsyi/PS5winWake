@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-01
+
+### Fixed
+- `wake_ps5.exe` silently failed with `ERROR_PRIVILEGE_NOT_HELD` whenever it was actually double-clicked (or otherwise launched from an interactive desktop session) — the raw Bluetooth vendor IOCTL needs `SeLoadDriverPrivilege`, which is present but *disabled by default* even in an Administrator's token until a process explicitly enables it. This was invisible before because every working test in earlier development ran over SSH, whose session happens to start with all privileges already enabled. `wake_ps5.exe` now embeds a `requireAdministrator` manifest (so double-clicking it prompts for elevation) and explicitly enables the privilege via `AdjustTokenPrivileges` on startup. Verified against real hardware from the actual interactive-session code path this fixes.
+
+### Changed
+- Reworked every setup-wizard dialog to use plain, short text and buttons labelled with what they actually do (`Automatic (USB)` / `Manual entry`, `Continue`, `Save` / `Cancel`, `Create` / `Skip`) instead of generic Yes/No/OK. Verified by screenshot that no dialog text is clipped or overlapping.
+- `wake_ps5.exe` now shows a result dialog (success or error) instead of only printing to a console window that closes itself before anyone can read it.
+
 ## [1.1.0] - 2026-12-01
 
 ### Added
