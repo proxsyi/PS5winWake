@@ -1,18 +1,22 @@
-//! Mutating hardware test: temporarily spoof TESTPC's Bluetooth radio
-//! address to the paired DualSense Edge's address (proven mechanism:
+//! Mutating hardware action: temporarily spoof the local Bluetooth
+//! radio's address to the saved controller's address (proven mechanism:
 //! MediaTek 0xFC1A via IOCTL_BTH_HCI_VENDOR_COMMAND), attempt a plain
-//! WinSock AF_BTH connect() to the PS5's Bluetooth address (this is the
-//! only step that should cause an actual baseband page/Create Connection
-//! to be sent, since Windows' own Bluetooth stack issues the underlying
-//! HCI command for any outgoing socket connect()), then immediately
-//! restore TESTPC's original address and report the raw HCI response at
-//! every step. A SetConsoleCtrlHandler guard is installed before the
-//! spoof so Ctrl+C/console-close/logoff/shutdown also triggers the
-//! restore write.
+//! WinSock AF_BTH connect() to the saved PS5 address (Windows' own
+//! Bluetooth stack issues the underlying HCI page for any outgoing
+//! socket connect()), then restore the original address and report the
+//! raw HCI response at every step.
 //!
-//! Requires separate approval per address written (different from the
-//! earlier same-address self-write): this writes the controller's real
-//! address, not a no-op.
+//! No addresses are hardcoded: the PS5 and controller addresses come
+//! from the target learned once via `learn_ps5_target` (saved under
+//! `%APPDATA%\PS5Wake\target.cfg`), and the restore target is read live
+//! from the adapter itself via `BluetoothGetRadioInfo` every run, so it
+//! can never go stale relative to a baked-in constant.
+//!
+//! A SetConsoleCtrlHandler guard is installed before the spoof so
+//! Ctrl+C/console-close/logoff/shutdown also triggers the restore write.
+//!
+//! Requires separate approval per the project's standing rule: this
+//! writes a real, different address, not a no-op self-write.
 
 #[cfg(windows)]
 fn real_main() {
@@ -20,8 +24,10 @@ fn real_main() {
     use std::ptr::null_mut;
     use std::time::{Duration, Instant};
 
+    use ps5wake_core::windows_bluetooth_radio::read_local_radio_address;
     use ps5wake_core::windows_bth_ioctl::BthRadioIoctlTransport;
     use ps5wake_core::windows_crash_guard;
+    use ps5wake_core::windows_wake_config::load_saved_target;
     use ps5wake_core::{BdAddr, HciCommandTransport, encode_mediatek_set_bd_addr};
 
     use windows_sys::Win32::Devices::Bluetooth::{AF_BTH, BTHPROTO_RFCOMM, SOCKADDR_BTH};
@@ -30,21 +36,12 @@ fn real_main() {
         WSAStartup, closesocket, connect, ioctlsocket, select, socket,
     };
 
-    // HCI octet order (already independently verified against two OS
-    // sources before this run).
-    const TESTPC_ORIGINAL_OCTETS: [u8; 6] = [0x1A, 0x04, 0x8F, 0x7B, 0x56, 0xDC];
-    const CONTROLLER_OCTETS: [u8; 6] = [0xC1, 0x46, 0x09, 0x31, 0x10, 0x58];
-    // SOCKADDR_BTH.btAddr uses human-notation-as-hex order (verified
-    // against TESTPC's own known raw BluetoothGetRadioInfo value): PS5 is
-    // AA:BB:CC:DD:EE:FF.
-    const PS5_BTH_ADDR: u64 = 0xF464_12E6_A8BC;
-
     fn send_set_address(
         transport: &mut BthRadioIoctlTransport,
-        octets: [u8; 6],
+        address: BdAddr,
         label: &str,
     ) -> bool {
-        let command = encode_mediatek_set_bd_addr(BdAddr::from_hci_octets(octets));
+        let command = encode_mediatek_set_bd_addr(address);
         println!("[{label}] sending HCI bytes: {command:02X?}");
         match transport.execute_command(&command) {
             Ok(response) => {
@@ -61,6 +58,38 @@ fn real_main() {
             }
         }
     }
+
+    println!("Loading saved target...");
+    let target = match load_saved_target() {
+        Ok(Some(target)) => target,
+        Ok(None) => {
+            println!(
+                "ERROR: no saved target found. Run learn_ps5_target.exe once first (with the \
+                 controller connected via USB, or with a manually supplied PS5 address)."
+            );
+            return;
+        }
+        Err(error) => {
+            println!("ERROR loading saved target: {error}");
+            return;
+        }
+    };
+    println!(
+        "Saved target: ps5={} controller={}",
+        target.ps5_address, target.controller_address
+    );
+
+    println!("Reading the adapter's current real address (restore target)...");
+    let original_address = match read_local_radio_address() {
+        Ok(address) => {
+            println!("Current real address: {address}");
+            address
+        }
+        Err(error) => {
+            println!("ERROR reading local radio address: {error}. Aborting before any mutation.");
+            return;
+        }
+    };
 
     println!("Resolving device path...");
     let device_path = match BthRadioIoctlTransport::resolve_device_path() {
@@ -79,9 +108,8 @@ fn real_main() {
         return;
     }
 
-    println!("Installing crash guard (restore target = TESTPC original address)...");
-    if let Err(error) = windows_crash_guard::install(BdAddr::from_hci_octets(TESTPC_ORIGINAL_OCTETS))
-    {
+    println!("Installing crash guard (restore target = current real address)...");
+    if let Err(error) = windows_crash_guard::install(original_address) {
         println!("ERROR installing crash guard: {error}. Aborting before any mutation.");
         return;
     }
@@ -96,21 +124,22 @@ fn real_main() {
         }
     };
 
-    let set_ok = send_set_address(&mut transport, CONTROLLER_OCTETS, "SET-TO-CONTROLLER");
+    let set_ok = send_set_address(
+        &mut transport,
+        target.controller_address,
+        "SET-TO-CONTROLLER",
+    );
     if !set_ok {
         println!(
             "Spoof write did not report success; restoring original address now as a precaution."
         );
-        send_set_address(
-            &mut transport,
-            TESTPC_ORIGINAL_OCTETS,
-            "RESTORE-AFTER-FAILED-SET",
-        );
+        send_set_address(&mut transport, original_address, "RESTORE-AFTER-FAILED-SET");
         windows_crash_guard::uninstall();
         return;
     }
 
-    println!("Attempting AF_BTH connect() to PS5 ({PS5_BTH_ADDR:012X}) to trigger a page...");
+    let ps5_bth_addr = target.ps5_address.to_bth_addr_value();
+    println!("Attempting AF_BTH connect() to PS5 ({ps5_bth_addr:012X}) to trigger a page...");
     let connect_outcome = unsafe {
         let s: SOCKET = socket(AF_BTH as i32, SOCK_STREAM, BTHPROTO_RFCOMM as i32);
         if s == usize::MAX {
@@ -121,7 +150,7 @@ fn real_main() {
 
             let addr = SOCKADDR_BTH {
                 addressFamily: AF_BTH,
-                btAddr: PS5_BTH_ADDR,
+                btAddr: ps5_bth_addr,
                 serviceClassId: std::mem::zeroed(),
                 port: 1,
             };
@@ -171,16 +200,16 @@ fn real_main() {
     };
     println!("Connect attempt outcome: {connect_outcome}");
 
-    println!("Restoring original address now...");
-    let restore_ok = send_set_address(&mut transport, TESTPC_ORIGINAL_OCTETS, "RESTORE");
+    println!("Restoring original address ({original_address}) now...");
+    let restore_ok = send_set_address(&mut transport, original_address, "RESTORE");
     if !restore_ok {
         println!(
             "CRITICAL: restore write did not report success=00. Retrying once before giving up."
         );
-        let retry_ok = send_set_address(&mut transport, TESTPC_ORIGINAL_OCTETS, "RESTORE-RETRY");
+        let retry_ok = send_set_address(&mut transport, original_address, "RESTORE-RETRY");
         if !retry_ok {
             println!(
-                "CRITICAL: restore retry also failed. TESTPC's adapter may still report the \
+                "CRITICAL: restore retry also failed. The adapter may still report the \
                  controller's address. Do not run wake attempts again until this is fixed."
             );
         }

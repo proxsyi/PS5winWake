@@ -23,6 +23,14 @@ pub mod windows_bth_ioctl;
 #[cfg(windows)]
 pub mod windows_crash_guard;
 
+#[cfg(windows)]
+pub mod windows_bluetooth_radio;
+
+#[cfg(windows)]
+pub mod windows_wake_config;
+
+pub mod wake_config;
+
 /// A Bluetooth device address in the exact octet order used by an HCI command.
 ///
 /// Conversion from a human-readable address or a controller USB report is
@@ -36,10 +44,84 @@ impl BdAddr {
         Self(octets)
     }
 
-    const fn hci_octets(self) -> [u8; 6] {
+    /// Returns the six octets exactly as they appear in an HCI field.
+    pub const fn hci_octets(self) -> [u8; 6] {
         self.0
     }
+
+    /// Parses human-readable, MSB-first notation such as
+    /// `AA:BB:CC:DD:EE:FF` or `AA-BB-CC-DD-EE-FF`. The result is stored in
+    /// HCI octet order (reversed relative to the input), matching
+    /// [`BdAddr::from_hci_octets`].
+    pub fn parse_human_notation(text: &str) -> Result<Self, ParseBdAddrError> {
+        let parts: Vec<&str> = text.split([':', '-']).collect();
+        if parts.len() != 6 {
+            return Err(ParseBdAddrError::WrongPartCount(parts.len()));
+        }
+        let mut human_order = [0u8; 6];
+        for (i, part) in parts.iter().enumerate() {
+            human_order[i] = u8::from_str_radix(part, 16)
+                .map_err(|_| ParseBdAddrError::InvalidOctet(part.to_string()))?;
+        }
+        let mut hci_order = human_order;
+        hci_order.reverse();
+        Ok(Self(hci_order))
+    }
+
+    /// Formats as human-readable, MSB-first notation, e.g. `AA:BB:CC:DD:EE:FF`.
+    pub fn to_human_string(self) -> String {
+        let mut human_order = self.0;
+        human_order.reverse();
+        human_order
+            .iter()
+            .map(|b| format!("{b:02X}"))
+            .collect::<Vec<_>>()
+            .join(":")
+    }
+
+    /// The numeric value expected by Windows' `SOCKADDR_BTH.btAddr` /
+    /// `BLUETOOTH_ADDRESS.ullLong`: the six octets read as one big-endian
+    /// (human-notation-order) integer, verified against a live
+    /// `BluetoothGetRadioInfo` capture.
+    pub const fn to_bth_addr_value(self) -> u64 {
+        let o = self.0;
+        ((o[5] as u64) << 40)
+            | ((o[4] as u64) << 32)
+            | ((o[3] as u64) << 24)
+            | ((o[2] as u64) << 16)
+            | ((o[1] as u64) << 8)
+            | (o[0] as u64)
+    }
 }
+
+impl std::fmt::Display for BdAddr {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.to_human_string())
+    }
+}
+
+/// A malformed human-readable Bluetooth address string.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ParseBdAddrError {
+    WrongPartCount(usize),
+    InvalidOctet(String),
+}
+
+impl std::fmt::Display for ParseBdAddrError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::WrongPartCount(count) => {
+                write!(
+                    f,
+                    "expected 6 colon- or hyphen-separated octets, got {count}"
+                )
+            }
+            Self::InvalidOctet(part) => write!(f, "invalid hex octet: {part:?}"),
+        }
+    }
+}
+
+impl std::error::Error for ParseBdAddrError {}
 
 /// Minimal adapter surface needed by the temporary-address transaction.
 pub trait BluetoothAddressControl {
