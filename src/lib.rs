@@ -27,6 +27,9 @@ pub mod windows_crash_guard;
 pub mod windows_bluetooth_radio;
 
 #[cfg(windows)]
+pub mod windows_radio_power;
+
+#[cfg(windows)]
 pub mod windows_wake_config;
 
 #[cfg(windows)]

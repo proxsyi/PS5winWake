@@ -3,6 +3,12 @@
 All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.8.0] - 2026-12-27
+
+### Added
+- Wake runs now read the Windows Bluetooth radio power state first. If it is Off, temporarily enable Bluetooth, wait for the adapter, and restore Off after the wake transaction or an error. If it is already On, leave its power state untouched. A temporary, hidden WinRT helper serializes overlapping wake attempts and restores the radio when the wake process releases its pipe, even on unexpected parent exit. No driver, pairing, or other radio changes.
+- `wake_ps5.exe --check-radio` performs the radio lifecycle and reads the adapter without sending a wake signal or writing its Bluetooth address. `--version` reports the release without touching the radio.
+
 ## [1.7.0] - 2026-12-01
 
 ### Added
