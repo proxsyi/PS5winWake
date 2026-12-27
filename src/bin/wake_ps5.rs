@@ -12,6 +12,8 @@
 //! from the adapter itself via `BluetoothGetRadioInfo` every run, so it
 //! can never go stale relative to a baked-in constant.
 //!
+//! A temporary radio-power session leaves Bluetooth On if it started On,
+//! or restores Off after all wake cleanup if it was initially Off.
 //! A SetConsoleCtrlHandler guard is installed before the spoof so
 //! Ctrl+C/console-close/logoff/shutdown also triggers the restore write.
 //!
@@ -19,16 +21,101 @@
 //! writes a real, different address, not a no-op self-write.
 
 #[cfg(windows)]
-fn real_main() {
+fn real_main() -> Result<(), String> {
+    use ps5wake_core::windows_bluetooth_radio::read_local_radio_address;
+    use ps5wake_core::windows_radio_power::RadioPowerSession;
+    use ps5wake_core::windows_wake_config::load_saved_target;
+    use std::{
+        thread,
+        time::{Duration, Instant},
+    };
+
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.len() == 1 && args[0] == "--version" {
+        println!("PS5winWake {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    let check_only = args.len() == 1 && args[0] == "--check-radio";
+    if !args.is_empty() && !check_only {
+        return Err("Usage: wake_ps5.exe [--check-radio | --version]".into());
+    }
+
+    // Validate prerequisites before changing radio power.
+    let target = if check_only {
+        None
+    } else {
+        println!("Loading saved target...");
+        let saved = load_saved_target()
+            .map_err(|error| format!("Couldn't load the saved PS5: {error}"))?
+            .ok_or("No PS5 has been set up yet. Run learn_ps5_target.exe first.")?;
+        println!("Enabling SeLoadDriverPrivilege (required for the vendor IOCTL)...");
+        ps5wake_core::windows_privileges::enable_privilege("SeLoadDriverPrivilege").map_err(
+            |error| {
+                format!("Couldn't get the permission this needs: {error}. Run as administrator.")
+            },
+        )?;
+        Some(saved)
+    };
+    let radio = RadioPowerSession::start()?;
+    if radio.temporarily_enabled() {
+        println!("Bluetooth was Off; enabled temporarily and will restore Off after cleanup.");
+    } else {
+        println!("Bluetooth was already On; leaving its power state unchanged.");
+    }
+
+    let operation = (|| {
+        // Radio state can transition before the Win32 Bluetooth device is
+        // enumerated. Only wait when this run actually had to turn it on.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let address = loop {
+            match read_local_radio_address() {
+                Ok(address) => break address,
+                Err(_) if radio.temporarily_enabled() && Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(100));
+                }
+                Err(error) => {
+                    return Err(format!(
+                        "Couldn't read this PC's Bluetooth address; no wake signal was sent: {error}"
+                    ));
+                }
+            }
+        };
+        if let Some(target) = target {
+            run_wake(target, address)
+        } else {
+            println!("Radio check passed. No address write or wake signal sent.");
+            Ok(())
+        }
+    })();
+    let cleanup = radio.finish();
+    match (operation, cleanup) {
+        (Ok(()), Ok(())) => {
+            println!("Bluetooth power cleanup confirmed.");
+            Ok(())
+        }
+        (Err(error), Ok(())) => {
+            println!("Bluetooth power cleanup confirmed.");
+            Err(error)
+        }
+        (Ok(()), Err(error)) => Err(format!("Bluetooth cleanup could not be confirmed: {error}")),
+        (Err(error), Err(cleanup)) => Err(format!(
+            "{error}; Bluetooth cleanup could not be confirmed: {cleanup}"
+        )),
+    }
+}
+
+#[cfg(windows)]
+fn run_wake(
+    target: ps5wake_core::wake_config::SavedTarget,
+    original_address: ps5wake_core::BdAddr,
+) -> Result<(), String> {
     use std::mem::size_of;
     use std::ptr::null_mut;
     use std::time::{Duration, Instant};
 
-    use ps5wake_core::windows_bluetooth_radio::read_local_radio_address;
     use ps5wake_core::windows_bth_ioctl::BthRadioIoctlTransport;
     use ps5wake_core::windows_crash_guard;
     use ps5wake_core::windows_notifications;
-    use ps5wake_core::windows_wake_config::load_saved_target;
     use ps5wake_core::{BdAddr, HciCommandTransport, encode_mediatek_set_bd_addr};
 
     use windows_sys::Win32::Devices::Bluetooth::{AF_BTH, BTHPROTO_RFCOMM, SOCKADDR_BTH};
@@ -36,10 +123,6 @@ fn real_main() {
         FD_SET, FIONBIO, SOCK_STREAM, SOCKET, SOCKET_ERROR, TIMEVAL, WSACleanup, WSADATA,
         WSAStartup, closesocket, connect, ioctlsocket, select, socket,
     };
-
-    fn fail(message: &str) {
-        println!("ERROR: {message}");
-    }
 
     fn send_set_address(
         transport: &mut BthRadioIoctlTransport,
@@ -64,71 +147,23 @@ fn real_main() {
         }
     }
 
-    println!("Loading saved target...");
-    let target = match load_saved_target() {
-        Ok(Some(target)) => target,
-        Ok(None) => {
-            fail(
-                "No PS5 has been set up yet.\n\n\
-                 Run the setup wizard (learn_ps5_target.exe) first.",
-            );
-            return;
-        }
-        Err(error) => {
-            fail(&format!("Couldn't load the saved PS5: {error}"));
-            return;
-        }
-    };
     println!(
         "Saved target: ps5={} controller={}",
         target.ps5_address, target.controller_address
     );
-
-    println!("Reading the adapter's current real address (restore target)...");
-    let original_address = match read_local_radio_address() {
-        Ok(address) => {
-            println!("Current real address: {address}");
-            address
-        }
-        Err(error) => {
-            fail(&format!(
-                "Couldn't read this PC's Bluetooth address, so nothing was changed: {error}"
-            ));
-            return;
-        }
-    };
-
+    println!("Current real address: {original_address}");
     println!("Resolving device path...");
-    let device_path = match BthRadioIoctlTransport::resolve_device_path() {
-        Ok(path) => path,
-        Err(error) => {
-            fail(&format!(
-                "Couldn't find a compatible Bluetooth adapter, so nothing was changed: {error}"
-            ));
-            return;
-        }
-    };
+    let device_path = BthRadioIoctlTransport::resolve_device_path().map_err(|error| {
+        format!("Couldn't find a compatible Bluetooth adapter; no wake signal sent: {error}")
+    })?;
     println!("Device path: {device_path}");
-
-    println!("Enabling SeLoadDriverPrivilege (required for the vendor IOCTL)...");
-    if let Err(error) = ps5wake_core::windows_privileges::enable_privilege("SeLoadDriverPrivilege")
-    {
-        fail(&format!(
-            "Couldn't get the permission this needs, so nothing was changed: {error}\n\n\
-             Right-click wake_ps5.exe and choose \"Run as administrator\", or \
-             check that it's allowed to request admin rights."
-        ));
-        return;
-    }
-    println!("Privilege enabled.");
 
     let mut wsadata: WSADATA = unsafe { std::mem::zeroed() };
     let wsa_startup_result = unsafe { WSAStartup(0x0202, &mut wsadata) };
     if wsa_startup_result != 0 {
-        fail(&format!(
-            "Couldn't start networking, so nothing was changed (code {wsa_startup_result})."
+        return Err(format!(
+            "Couldn't start networking; no wake signal sent (code {wsa_startup_result})."
         ));
-        return;
     }
 
     println!("Suppressing the Windows \"new Bluetooth device found\" notification for this run...");
@@ -145,27 +180,31 @@ fn real_main() {
 
     println!("Installing crash guard (restore target = current real address)...");
     if let Err(error) = windows_crash_guard::install(original_address) {
-        fail(&format!(
-            "Couldn't set up a safety net, so nothing was changed: {error}"
-        ));
         if let Some(prior) = notification_prior {
             windows_notifications::restore_and_uninstall(prior);
         }
-        return;
+        unsafe {
+            WSACleanup();
+        }
+        return Err(format!(
+            "Couldn't set up a safety net; no wake signal sent: {error}"
+        ));
     }
     println!("Crash guard installed.");
 
     let mut transport = match BthRadioIoctlTransport::open() {
         Ok(transport) => transport,
         Err(error) => {
-            fail(&format!(
-                "Couldn't open the Bluetooth adapter, so nothing was changed: {error}"
-            ));
             windows_crash_guard::uninstall();
             if let Some(prior) = notification_prior {
                 windows_notifications::restore_and_uninstall(prior);
             }
-            return;
+            unsafe {
+                WSACleanup();
+            }
+            return Err(format!(
+                "Couldn't open the Bluetooth adapter; no wake signal sent: {error}"
+            ));
         }
     };
 
@@ -178,16 +217,20 @@ fn real_main() {
         println!(
             "Spoof write did not report success; restoring original address now as a precaution."
         );
-        send_set_address(&mut transport, original_address, "RESTORE-AFTER-FAILED-SET");
+        let restore_ok =
+            send_set_address(&mut transport, original_address, "RESTORE-AFTER-FAILED-SET");
         windows_crash_guard::uninstall();
         if let Some(prior) = notification_prior {
             windows_notifications::restore_and_uninstall(prior);
         }
-        fail(
-            "Couldn't prepare the Bluetooth adapter, so the wake signal was not sent.\n\n\
-             Your PC's Bluetooth address has been restored to normal.",
-        );
-        return;
+        unsafe {
+            WSACleanup();
+        }
+        return Err(if restore_ok {
+            "Couldn't prepare the Bluetooth adapter; no wake signal was sent. The Bluetooth address restore reported success.".into()
+        } else {
+            "Couldn't prepare the Bluetooth adapter; no wake signal was sent, and the address restore could not be confirmed.".into()
+        });
     }
 
     let ps5_bth_addr = target.ps5_address.to_bth_addr_value();
@@ -279,13 +322,23 @@ fn real_main() {
     unsafe {
         WSACleanup();
     }
+    if !restore_ok {
+        return Err("Original Bluetooth address restore could not be confirmed.".into());
+    }
+    Ok(())
 }
 
 #[cfg(not(windows))]
-fn real_main() {
-    eprintln!("wake_ps5 only runs on Windows; this is a cross-compile check only.");
+fn real_main() -> Result<(), String> {
+    Err("wake_ps5 only runs on Windows; this is a cross-compile check only.".into())
 }
 
-fn main() {
-    real_main();
+fn main() -> std::process::ExitCode {
+    match real_main() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("ERROR: {error}");
+            std::process::ExitCode::FAILURE
+        }
+    }
 }

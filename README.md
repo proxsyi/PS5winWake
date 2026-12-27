@@ -66,6 +66,10 @@ Double-click `wake_ps5.exe`, or use the Desktop/Start Menu shortcut if you creat
 
 No MAC address, no controller, no manual confirmation needed from this point on.
 
+Bluetooth is enabled automatically if it was Off, then switched back Off after the wake transaction finishes or fails. If Bluetooth was already On, its power state is left alone. Windows PowerShell's built-in WinRT radio API is used by a temporary hidden helper; no additional installation or permanent process is needed.
+
+For troubleshooting, run `wake_ps5.exe --check-radio` from an elevated terminal. It checks and restores the radio power state without sending a wake signal or changing its address.
+
 Windows may show a "new Bluetooth device found" notification when the PS5 powers on. `wake_ps5.exe` suppresses that one specific notification automatically for the duration of each run, then restores it to exactly whatever it was before — no permanent setting change, nothing else touched.
 
 ## Uninstalling
@@ -76,6 +80,7 @@ Double-click `uninstall.exe`. It deletes the saved PS5 setup, removes the Deskto
 
 - Never leaves a permanent change: the adapter's address is restored immediately after every attempt, and the restore target is read live from the adapter itself rather than hardcoded.
 - A crash-safety handler restores the original address on Ctrl+C, console close, logoff, or shutdown. It can't protect against a hard kill or power loss.
+- The temporary radio helper restores Off after an ordinary or unexpected wake-process exit, after address and notification cleanup on ordinary exits. If both processes are terminated or the computer loses power, automatic restoration cannot be guaranteed.
 - No drivers are installed or modified, and no existing Bluetooth pairings are touched.
 
 ## Project layout
@@ -87,6 +92,7 @@ src/
   bth_vendor_ioctl.rs         MediaTek vendor command encoding (platform-independent)
   windows_bth_ioctl.rs        Windows Bluetooth IOCTL transport
   windows_bluetooth_radio.rs  BluetoothGetRadioInfo / paired-device lookup
+  windows_radio_power.rs/.ps1 Temporary Bluetooth-only power session and restoration
   windows_hid.rs              DualSense USB HID pairing-report reader
   windows_crash_guard.rs      Ctrl+C / shutdown restore handler
   windows_gui.rs              dark-themed, centered native dialogs for the setup wizard
